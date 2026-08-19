@@ -1,0 +1,89 @@
+name: Temporary CWC CHI figure reference collection
+
+on:
+  push:
+    branches:
+      - tmp/cwc-chi-figure-reference-20260819
+    paths:
+      - .github/workflows/tmp-cwc-chi-figure-reference.yml
+  pull_request:
+    branches:
+      - main
+    paths:
+      - .github/workflows/tmp-cwc-chi-figure-reference.yml
+
+permissions:
+  contents: write
+
+jobs:
+  collect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout branch
+        uses: actions/checkout@v4
+        with:
+          ref: tmp/cwc-chi-figure-reference-20260819
+
+      - name: Install renderer
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends poppler-utils
+
+      - name: Download and render selected pages
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf chi_ref_pages .tmp_pdfs
+          mkdir -p chi_ref_pages .tmp_pdfs
+          fetch() {
+            local id="$1" name="$2"
+            curl --fail --location --retry 5 --retry-all-errors --user-agent 'Mozilla/5.0' \
+              --output ".tmp_pdfs/${name}.pdf" "https://arxiv.org/pdf/${id}"
+          }
+          render() {
+            local paper="$1" page="$2" label="$3"
+            pdftoppm -f "$page" -l "$page" -singlefile -r 180 -png \
+              ".tmp_pdfs/${paper}.pdf" "chi_ref_pages/${label}"
+          }
+
+          fetch 2310.03691 directgpt
+          fetch 2310.08574 jigsaw
+          fetch 2310.12953 luminate
+          fetch 2502.18736 ai_instruments
+          fetch 2412.10999 cocoa
+          fetch 2509.24073 having_lunch_now
+          fetch 2510.27401 koyi
+
+          render directgpt 1 directgpt_p01_fig1
+          render directgpt 9 directgpt_p09_fig6
+          render directgpt 10 directgpt_p10_fig7
+          render jigsaw 1 jigsaw_p01_fig1
+          render jigsaw 7 jigsaw_p07_fig4_6
+          render jigsaw 8 jigsaw_p08_fig7
+          render luminate 1 luminate_p01_fig1
+          render ai_instruments 1 ai_instruments_p01_fig1
+          render ai_instruments 5 ai_instruments_p05_fig2_3
+          render ai_instruments 7 ai_instruments_p07_fig4
+          render cocoa 1 cocoa_p01_fig1
+          render cocoa 2 cocoa_p02_fig2
+          render cocoa 7 cocoa_p07_fig3_4
+          render cocoa 9 cocoa_p09_fig5
+          render cocoa 12 cocoa_p12_fig8_9
+          render having_lunch_now 4 having_lunch_now_p04_fig1
+          render having_lunch_now 8 having_lunch_now_p08_fig2
+          render koyi 17 koyi_p17_fig3
+          render koyi 18 koyi_p18_fig4
+
+          sha256sum chi_ref_pages/*.png > chi_ref_pages/SHA256SUMS.txt
+          rm -rf .tmp_pdfs
+
+      - name: Commit rendered pages to temporary branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add chi_ref_pages
+          git commit -m 'add temporary rendered CHI reference pages'
+          git push origin HEAD:tmp/cwc-chi-figure-reference-20260819
