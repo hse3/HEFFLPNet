@@ -26,11 +26,9 @@ jobs:
           ref: tmp/cwc-chi-figure-reference-20260819
 
       - name: Install renderer
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends poppler-utils
+        run: python -m pip install --quiet pymupdf
 
-      - name: Download and render selected pages
+      - name: Download public paper PDFs
         shell: bash
         run: |
           set -euo pipefail
@@ -41,12 +39,6 @@ jobs:
             curl --fail --location --retry 5 --retry-all-errors --user-agent 'Mozilla/5.0' \
               --output ".tmp_pdfs/${name}.pdf" "https://arxiv.org/pdf/${id}"
           }
-          render() {
-            local paper="$1" page="$2" label="$3"
-            pdftoppm -f "$page" -l "$page" -singlefile -r 180 -png \
-              ".tmp_pdfs/${paper}.pdf" "chi_ref_pages/${label}"
-          }
-
           fetch 2310.03691 directgpt
           fetch 2310.08574 jigsaw
           fetch 2310.12953 luminate
@@ -55,26 +47,45 @@ jobs:
           fetch 2509.24073 having_lunch_now
           fetch 2510.27401 koyi
 
-          render directgpt 1 directgpt_p01_fig1
-          render directgpt 9 directgpt_p09_fig6
-          render directgpt 10 directgpt_p10_fig7
-          render jigsaw 1 jigsaw_p01_fig1
-          render jigsaw 7 jigsaw_p07_fig4_6
-          render jigsaw 8 jigsaw_p08_fig7
-          render luminate 1 luminate_p01_fig1
-          render ai_instruments 1 ai_instruments_p01_fig1
-          render ai_instruments 5 ai_instruments_p05_fig2_3
-          render ai_instruments 7 ai_instruments_p07_fig4
-          render cocoa 1 cocoa_p01_fig1
-          render cocoa 2 cocoa_p02_fig2
-          render cocoa 7 cocoa_p07_fig3_4
-          render cocoa 9 cocoa_p09_fig5
-          render cocoa 12 cocoa_p12_fig8_9
-          render having_lunch_now 4 having_lunch_now_p04_fig1
-          render having_lunch_now 8 having_lunch_now_p08_fig2
-          render koyi 17 koyi_p17_fig3
-          render koyi 18 koyi_p18_fig4
+      - name: Render selected pages
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from pathlib import Path
+          import fitz
 
+          tasks = [
+              ('directgpt', 1, 'directgpt_p01_fig1'),
+              ('directgpt', 9, 'directgpt_p09_fig6'),
+              ('directgpt', 10, 'directgpt_p10_fig7'),
+              ('jigsaw', 1, 'jigsaw_p01_fig1'),
+              ('jigsaw', 7, 'jigsaw_p07_fig4_6'),
+              ('jigsaw', 8, 'jigsaw_p08_fig7'),
+              ('luminate', 1, 'luminate_p01_fig1'),
+              ('ai_instruments', 1, 'ai_instruments_p01_fig1'),
+              ('ai_instruments', 5, 'ai_instruments_p05_fig2_3'),
+              ('ai_instruments', 7, 'ai_instruments_p07_fig4'),
+              ('cocoa', 1, 'cocoa_p01_fig1'),
+              ('cocoa', 2, 'cocoa_p02_fig2'),
+              ('cocoa', 7, 'cocoa_p07_fig3_4'),
+              ('cocoa', 9, 'cocoa_p09_fig5'),
+              ('cocoa', 12, 'cocoa_p12_fig8_9'),
+              ('having_lunch_now', 4, 'having_lunch_now_p04_fig1'),
+              ('having_lunch_now', 8, 'having_lunch_now_p08_fig2'),
+              ('koyi', 17, 'koyi_p17_fig3'),
+              ('koyi', 18, 'koyi_p18_fig4'),
+          ]
+          out = Path('chi_ref_pages')
+          out.mkdir(exist_ok=True)
+          matrix = fitz.Matrix(2.5, 2.5)
+          for paper, page_1, label in tasks:
+              doc = fitz.open(f'.tmp_pdfs/{paper}.pdf')
+              page = doc[page_1 - 1]
+              pix = page.get_pixmap(matrix=matrix, alpha=False)
+              pix.save(out / f'{label}.png')
+              doc.close()
+          PY
           sha256sum chi_ref_pages/*.png > chi_ref_pages/SHA256SUMS.txt
           rm -rf .tmp_pdfs
 
