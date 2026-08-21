@@ -1,0 +1,44 @@
+name: Export TwinEdit qualitative assets
+
+on:
+  push:
+    branches:
+      - tmp/export-twinedit-qualitative-20260821
+
+permissions:
+  contents: read
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download and decrypt exact frozen assets
+        shell: bash
+        env:
+          EXPORT_PASSWORD: TwinEdit-qualitative-v9-20260821-exact
+        run: |
+          set -euo pipefail
+          curl --retry 3 --retry-delay 2 -fsSL \
+            https://paste.c-net.org/ReceiptsScouting \
+            -o /tmp/twinedit_qualitative_exact.tar.gz.enc
+          test "$(stat -c %s /tmp/twinedit_qualitative_exact.tar.gz.enc)" = "1713488"
+          echo "254c4f0aae34c03294facbc170ab95f34d0fb4da923457937713019510b621e2  /tmp/twinedit_qualitative_exact.tar.gz.enc" | sha256sum -c -
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 \
+            -in /tmp/twinedit_qualitative_exact.tar.gz.enc \
+            -out /tmp/twinedit_qualitative_exact.tar.gz \
+            -pass env:EXPORT_PASSWORD
+          tar -C /tmp -xzf /tmp/twinedit_qualitative_exact.tar.gz
+          cd /tmp/twinedit_exact
+          sha256sum -c SHA256SUMS.txt
+          test "$(sha256sum latest_baseline_contact_sheet.jpg | cut -d' ' -f1)" = "3095328d2b514e013adacfd31bdefcddad35735083dc53a74aabccb3991bf160"
+          test "$(sha256sum latest_baseline_crop_sheet.jpg | cut -d' ' -f1)" = "27ba798f064a581b7bd7aa197fa844c7bb872bc662d3cbac3f29841daa53f599"
+      - name: Upload exact frozen assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: twinedit-qualitative-exact
+          if-no-files-found: error
+          retention-days: 1
+          path: |
+            /tmp/twinedit_exact/latest_baseline_contact_sheet.jpg
+            /tmp/twinedit_exact/latest_baseline_crop_sheet.jpg
+            /tmp/twinedit_exact/SHA256SUMS.txt
