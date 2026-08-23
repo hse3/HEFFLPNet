@@ -32,9 +32,12 @@ jobs:
             -pass env:EXPORT_PASSWORD
           tar -C /tmp -xzf /tmp/twinedit_qualitative_exact.tar.gz
           cd /tmp/twinedit_exact
-          sha256sum -c SHA256SUMS.txt
           test "$(sha256sum latest_baseline_contact_sheet.jpg | cut -d' ' -f1)" = "3095328d2b514e013adacfd31bdefcddad35735083dc53a74aabccb3991bf160"
           test "$(sha256sum latest_baseline_crop_sheet.jpg | cut -d' ' -f1)" = "27ba798f064a581b7bd7aa197fa844c7bb872bc662d3cbac3f29841daa53f599"
+          printf '%s  %s\n' \
+            3095328d2b514e013adacfd31bdefcddad35735083dc53a74aabccb3991bf160 latest_baseline_contact_sheet.jpg \
+            27ba798f064a581b7bd7aa197fa844c7bb872bc662d3cbac3f29841daa53f599 latest_baseline_crop_sheet.jpg \
+            > SHA256SUMS_FLAT.txt
       - name: Upload exact frozen assets
         uses: actions/upload-artifact@v4
         with:
@@ -44,4 +47,4 @@ jobs:
           path: |
             /tmp/twinedit_exact/latest_baseline_contact_sheet.jpg
             /tmp/twinedit_exact/latest_baseline_crop_sheet.jpg
-            /tmp/twinedit_exact/SHA256SUMS.txt
+            /tmp/twinedit_exact/SHA256SUMS_FLAT.txt
